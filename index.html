@@ -1,1 +1,646 @@
-<h1>It's Aura</h1>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>It's Aura — Your Real-Time Mobile AI Co-Pilot</title>
+<meta name="description" content="See, speak, and navigate any app hands-free with live screen intelligence, real-time voice calls, and instant dictation." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #050505;
+    --surface: #0E0E10;
+    --border: rgba(255, 255, 255, 0.08);
+    --accent: #FF5E00;
+    --accent-2: #FF8533;
+    --text: #F5F5F7;
+    --muted: #8A8A92;
+    --error: #FF453A;
+    --success: #30D158;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    top: -20vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 140vw;
+    max-width: 1200px;
+    height: 90vh;
+    background: radial-gradient(ellipse at top center, rgba(255, 94, 0, 0.14) 0%, rgba(255, 94, 0, 0.05) 30%, transparent 65%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 20px;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  svg { display: block; }
+
+  /* NAV */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 0;
+    gap: 16px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    color: var(--accent);
+  }
+  .brand-name {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.01em;
+  }
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(255, 94, 0, 0.8);
+  }
+
+  /* HERO */
+  .hero {
+    text-align: center;
+    padding: 72px 0 64px;
+  }
+  .hero h1 {
+    font-size: clamp(34px, 6vw, 60px);
+    font-weight: 800;
+    margin-bottom: 20px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #C8C8CE 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    max-width: 780px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .hero p {
+    font-size: clamp(15px, 2vw, 17px);
+    color: var(--muted);
+    max-width: 600px;
+    margin: 0 auto 40px;
+  }
+
+  .cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 28px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0A0A0A;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.3s ease, filter 0.2s ease;
+    box-shadow: 0 0 0 rgba(255, 94, 0, 0), 0 8px 30px rgba(255, 94, 0, 0.25);
+    letter-spacing: -0.01em;
+  }
+  .cta-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 rgba(255, 94, 0, 0.2), 0 12px 40px rgba(255, 94, 0, 0.45);
+    filter: brightness(1.05);
+  }
+  .cta-btn:active { transform: translateY(0); }
+  .cta-btn svg { color: #0A0A0A; }
+
+  /* FEATURES */
+  .features {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    padding: 32px 0 80px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    transition: border-color 0.3s ease, transform 0.3s ease;
+  }
+  .card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+  }
+  .card-icon {
+    width: 40px;
+    height: 40px;
+    color: var(--accent);
+    margin-bottom: 18px;
+  }
+  .card h3 {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--text);
+  }
+  .card p {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.55;
+  }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 28px 0 40px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .modal-overlay.open {
+    display: flex;
+    opacity: 1;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(14, 14, 16, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px 28px;
+    text-align: center;
+    transform: scale(0.96);
+    transition: transform 0.25s ease;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  }
+  .modal-overlay.open .modal-card { transform: scale(1); }
+  .modal-card.shake {
+    animation: shake 0.4s ease;
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0) scale(1); }
+    20% { transform: translateX(-8px) scale(1); }
+    40% { transform: translateX(8px) scale(1); }
+    60% { transform: translateX(-6px) scale(1); }
+    80% { transform: translateX(6px) scale(1); }
+  }
+  .modal-lock {
+    width: 48px;
+    height: 48px;
+    color: var(--accent);
+    margin: 0 auto 18px;
+  }
+  .modal-card h2 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .modal-card .subtitle {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+  .input-wrap {
+    position: relative;
+    margin-bottom: 6px;
+  }
+  .input-wrap input {
+    width: 100%;
+    padding: 14px 44px 14px 16px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s ease;
+  }
+  .input-wrap input:focus { border-color: var(--accent); }
+  .input-wrap input::placeholder { color: #55555C; }
+  .eye-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s ease;
+  }
+  .eye-btn:hover { color: var(--text); }
+
+  .error-msg {
+    min-height: 20px;
+    font-size: 13px;
+    color: var(--error);
+    margin-bottom: 12px;
+    text-align: left;
+    padding-left: 4px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .error-msg.show { opacity: 1; }
+
+  .verify-btn {
+    width: 100%;
+    padding: 14px;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0A0A0A;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: filter 0.2s ease, transform 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .verify-btn:hover:not(:disabled) { filter: brightness(1.05); }
+  .verify-btn:active:not(:disabled) { transform: scale(0.99); }
+  .verify-btn:disabled { cursor: not-allowed; opacity: 0.9; }
+  .verify-btn.success {
+    background: linear-gradient(135deg, var(--success) 0%, #28B84C 100%);
+  }
+
+  .spinner {
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .close-x {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 8px;
+    transition: color 0.2s ease, background 0.2s ease;
+  }
+  .close-x:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+  .modal-card { position: relative; }
+
+  @media (max-width: 640px) {
+    .features { grid-template-columns: 1fr; }
+    .hero { padding: 48px 0 40px; }
+    nav { padding: 18px 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <nav>
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="17" cy="17" r="13" opacity="0.35" />
+        <circle cx="17" cy="17" r="7.5" />
+        <circle cx="17" cy="17" r="2" fill="currentColor" stroke="none" />
+        <path d="M17 4 V1.5 M17 30 V32.5 M4 17 H1.5 M30 17 H32.5" opacity="0.6" />
+      </svg>
+      <span class="brand-name">It's Aura</span>
+    </div>
+    <div class="status-pill">
+      <span class="status-dot"></span>
+      <span>v1.0 Android</span>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <h1>Your Real-Time Mobile AI Co-Pilot.</h1>
+    <p>See, speak, and navigate any app hands-free with live screen intelligence, real-time voice calls, and instant dictation.</p>
+    <button class="cta-btn" id="downloadBtn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="7 10 12 15 17 10" />
+        <line x1="12" y1="15" x2="12" y2="3" />
+      </svg>
+      <span>Download Official APK</span>
+    </button>
+  </section>
+
+  <section class="features">
+    <div class="card">
+      <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        <line x1="8" y1="9" x2="16" y2="9" />
+        <line x1="8" y1="13" x2="13" y2="13" />
+      </svg>
+      <h3>Text Intelligence</h3>
+      <p>Switchable Gemini models for instant reasoning and answers.</p>
+    </div>
+
+    <div class="card">
+      <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <line x1="12" y1="19" x2="12" y2="22" />
+      </svg>
+      <h3>Live Audio &amp; Video Call</h3>
+      <p>Real-time two-way voice and camera vision with seamless interruption.</p>
+    </div>
+
+    <div class="card">
+      <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2" y="3" width="20" height="14" rx="2" />
+        <line x1="8" y1="21" x2="16" y2="21" />
+        <line x1="12" y1="17" x2="12" y2="21" />
+        <circle cx="12" cy="10" r="2.5" />
+      </svg>
+      <h3>Live Screen Co-Pilot</h3>
+      <p>Floating overlay assistant that watches any app and guides every step by voice.</p>
+    </div>
+
+    <div class="card">
+      <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <line x1="9" y1="13" x2="15" y2="13" />
+        <line x1="9" y1="17" x2="13" y2="17" />
+      </svg>
+      <h3>Voice Notepad</h3>
+      <p>Hands-free dictation triggered by voice commands with offline local history.</p>
+    </div>
+  </section>
+
+  <footer>
+    It's Aura — Private Release
+  </footer>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-card" id="modalCard">
+    <button class="close-x" id="closeModal" aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    </button>
+
+    <svg class="modal-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      <circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+
+    <h2>Restricted Access</h2>
+    <p class="subtitle">Enter your access code to download the Android package.</p>
+
+    <form id="verifyForm" autocomplete="off">
+      <div class="input-wrap">
+        <input type="password" id="accessInput" placeholder="Access code" autocomplete="off" spellcheck="false" />
+        <button type="button" class="eye-btn" id="toggleEye" aria-label="Toggle password visibility">
+          <svg id="eyeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <svg id="eyeClosed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="error-msg" id="errorMsg"></div>
+
+      <button type="submit" class="verify-btn" id="verifyBtn">
+        <span id="verifyLabel">Verify &amp; Download</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const overlay = document.getElementById('modalOverlay');
+    const modalCard = document.getElementById('modalCard');
+    const openBtn = document.getElementById('downloadBtn');
+    const closeBtn = document.getElementById('closeModal');
+    const form = document.getElementById('verifyForm');
+    const input = document.getElementById('accessInput');
+    const toggleEye = document.getElementById('toggleEye');
+    const eyeOpen = document.getElementById('eyeOpen');
+    const eyeClosed = document.getElementById('eyeClosed');
+    const errorMsg = document.getElementById('errorMsg');
+    const verifyBtn = document.getElementById('verifyBtn');
+    const verifyLabel = document.getElementById('verifyLabel');
+
+    function openModal() {
+      overlay.classList.add('open');
+      errorMsg.textContent = '';
+      errorMsg.classList.remove('show');
+      setTimeout(function () { input.focus(); }, 120);
+    }
+
+    function closeModal() {
+      if (verifyBtn.disabled) return;
+      overlay.classList.remove('open');
+      resetForm();
+    }
+
+    function resetForm() {
+      input.value = '';
+      input.type = 'password';
+      eyeOpen.style.display = 'block';
+      eyeClosed.style.display = 'none';
+      errorMsg.textContent = '';
+      errorMsg.classList.remove('show');
+      verifyBtn.disabled = false;
+      verifyBtn.classList.remove('success');
+      verifyLabel.textContent = 'Verify & Download';
+    }
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.classList.add('show');
+      modalCard.classList.add('shake');
+      setTimeout(function () { modalCard.classList.remove('shake'); }, 450);
+    }
+
+    function setLoading(isLoading) {
+      if (isLoading) {
+        verifyBtn.disabled = true;
+        verifyLabel.innerHTML = '';
+        var spinner = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        spinner.setAttribute('class', 'spinner');
+        spinner.setAttribute('width', '18');
+        spinner.setAttribute('height', '18');
+        spinner.setAttribute('viewBox', '0 0 24 24');
+        spinner.setAttribute('fill', 'none');
+        spinner.setAttribute('stroke', 'currentColor');
+        spinner.setAttribute('stroke-width', '1.75');
+        spinner.setAttribute('stroke-linecap', 'round');
+        var circle = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        circle.setAttribute('d', 'M21 12a9 9 0 1 1-6.219-8.56');
+        spinner.appendChild(circle);
+        verifyLabel.appendChild(spinner);
+        verifyLabel.appendChild(document.createTextNode(' Verifying...'));
+      } else {
+        verifyBtn.disabled = false;
+        verifyLabel.textContent = 'Verify & Download';
+      }
+    }
+
+    function setSuccess() {
+      verifyBtn.disabled = true;
+      verifyBtn.classList.add('success');
+      verifyLabel.innerHTML = '';
+      var check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      check.setAttribute('width', '18');
+      check.setAttribute('height', '18');
+      check.setAttribute('viewBox', '0 0 24 24');
+      check.setAttribute('fill', 'none');
+      check.setAttribute('stroke', 'currentColor');
+      check.setAttribute('stroke-width', '1.75');
+      check.setAttribute('stroke-linecap', 'round');
+      check.setAttribute('stroke-linejoin', 'round');
+      var poly = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      poly.setAttribute('points', '20 6 9 17 4 12');
+      check.appendChild(poly);
+      verifyLabel.appendChild(check);
+      verifyLabel.appendChild(document.createTextNode(' Access Verified — Starting Download...'));
+    }
+
+    openBtn.addEventListener('click', openModal);
+    closeBtn.addEventListener('click', closeModal);
+
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) closeModal();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.classList.contains('open')) closeModal();
+    });
+
+    toggleEye.addEventListener('click', function () {
+      if (input.type === 'password') {
+        input.type = 'text';
+        eyeOpen.style.display = 'none';
+        eyeClosed.style.display = 'block';
+      } else {
+        input.type = 'password';
+        eyeOpen.style.display = 'block';
+        eyeClosed.style.display = 'none';
+      }
+    });
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var password = input.value.trim();
+      errorMsg.classList.remove('show');
+
+      if (!password) {
+        showError('Please enter your access code.');
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        var res = await fetch('/api/verify-download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: password })
+        });
+
+        var data = null;
+        try { data = await res.json(); } catch (_) {}
+
+        if (res.ok && data && data.success === true) {
+          setSuccess();
+          setTimeout(function () {
+            window.location.href = data.downloadUrl;
+          }, 700);
+          return;
+        }
+
+        setLoading(false);
+        if (data && data.error) {
+          showError(data.error);
+        } else {
+          showError('Invalid access code.');
+        }
+      } catch (err) {
+        setLoading(false);
+        showError('Network error. Please try again.');
+      }
+    });
+  })();
+</script>
+
+</body>
+        </html>
