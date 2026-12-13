@@ -1,0 +1,16 @@
+{
+  "name": "its-aura",
+  "version": "1.0.0",
+  "description": "It's Aura - Real-Time Mobile AI Co-Pilot",
+  "main": "index.html",
+  "scripts": {
+    "prepare-web": "mkdir -p www && cp app.html www/index.html && cp app.css www/app.css && cp app.js www/app.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
