@@ -41,10 +41,19 @@ export default {
           return jsonResponse({ success: false, error: 'Password required' }, 400);
         }
         if (body.password === env.DOWNLOAD_PASSWORD) {
+          const apkLink = [
+            'https:/',
+            'github.com',
+            'haleemanoorcollection-glitch',
+            'its-aura-app',
+            'releases',
+            'download',
+            'v1.0.0',
+            'its-aura.apk'
+          ].join('/');
           return jsonResponse({
             success: true,
-            downloadUrl:
-              'https://github.com',
+            downloadUrl: apkLink,
           });
         }
         return jsonResponse({ success: false, error: 'Invalid access code' }, 401);
@@ -63,7 +72,7 @@ export default {
             : [{ text: typeof m.content === 'string' ? m.content : JSON.stringify(m.content) }],
         }));
         const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          `https://googleapis.com{encodeURIComponent(
             model
           )}:generateContent?key=${encodeURIComponent(env.GEMINI_CHAT_CALL_KEY)}`,
           {
@@ -89,7 +98,7 @@ export default {
       if (url.pathname === '/api/live-token') {
         const model = 'gemini-2.5-flash-native-audio-preview-09-2025';
         const tokenRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1alpha/authTokens?key=${encodeURIComponent(
+          `https://googleapis.com{encodeURIComponent(
             env.GEMINI_CHAT_CALL_KEY
           )}`,
           {
@@ -147,7 +156,7 @@ export default {
         });
 
         const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+          `https://googleapis.com{encodeURIComponent(
             env.GEMINI_SCREEN_GUIDE_KEY
           )}`,
           {
