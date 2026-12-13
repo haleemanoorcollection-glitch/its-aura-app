@@ -3,7 +3,6 @@
   "appName": "It's Aura",
   "webDir": "www",
   "server": {
-    "url": "https://pages.dev",
-    "cleartext": true
+    "androidScheme": "https"
   }
 }
