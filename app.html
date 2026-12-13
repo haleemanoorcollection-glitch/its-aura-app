@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#050505" />
+<title>It's Aura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="app.css" />
+</head>
+<body>
+
+<div class="app-shell">
+
+  <header class="app-header">
+    <div class="header-brand">
+      <svg class="aura-logo" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="17" cy="17" r="13" opacity="0.35" />
+        <circle cx="17" cy="17" r="7.5" />
+        <circle cx="17" cy="17" r="2" fill="currentColor" stroke="none" />
+        <path d="M17 4 V1.5 M17 30 V32.5 M4 17 H1.5 M30 17 H32.5" opacity="0.6" />
+      </svg>
+      <span class="header-title">It's Aura</span>
+    </div>
+    <div class="model-switcher" id="modelSwitcher">
+      <label for="modelSelector" class="sr-only">Select model</label>
+      <select id="modelSelector">
+        <option value="gemini-2.5-flash">Aura Flash 2.5</option>
+        <option value="gemini-2.5-pro">Aura Pro 2.5</option>
+        <option value="gemini-2.0-flash">Aura Lite 2.0</option>
+      </select>
+    </div>
+  </header>
+
+  <main class="view-container">
+
+    <!-- VIEW: CHAT -->
+    <section class="view active" id="view-chat" data-view="view-chat">
+      <div class="chat-scroll" id="chatMessages">
+        <div class="welcome-card">
+          <svg class="welcome-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" y1="19" x2="12" y2="22" />
+          </svg>
+          <h3>Welcome to It's Aura</h3>
+          <p>Ask anything, reason through problems, or brainstorm ideas. Switch models any time from the top bar.</p>
+        </div>
+      </div>
+      <div class="chat-input-bar">
+        <textarea id="chatInput" rows="1" placeholder="Ask It's Aura..."></textarea>
+        <button class="send-btn" id="sendChatBtn" aria-label="Send message">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW: CALL -->
+    <section class="view" id="view-call" data-view="view-call">
+      <div class="call-stage">
+        <div class="call-visualizer" id="callVisualizer">
+          <span class="ring ring-1"></span>
+          <span class="ring ring-2"></span>
+          <span class="ring ring-3"></span>
+          <div class="call-core">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" y1="19" x2="12" y2="22" />
+            </svg>
+          </div>
+        </div>
+        <div class="call-status" id="callStatus">Ready for Live Call</div>
+        <video id="liveCameraPreview" autoplay playsinline muted></video>
+      </div>
+
+      <div class="call-controls">
+        <button class="call-btn" id="toggleMicBtn" aria-label="Toggle microphone">
+          <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+            <line x1="12" y1="19" x2="12" y2="22" />
+          </svg>
+          <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+            <line x1="1" y1="1" x2="23" y2="23" />
+            <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
+            <path d="M15 9.34V5a3 3 0 0 0-5.94-.6" />
+            <path d="M19 10v2a7 7 0 0 1-.11 1.23" />
+            <line x1="12" y1="19" x2="12" y2="22" />
+          </svg>
+        </button>
+        <button class="call-btn" id="toggleCamBtn" aria-label="Toggle camera">
+          <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="23 7 16 12 23 17 23 7" />
+            <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+          </svg>
+          <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none">
+            <line x1="1" y1="1" x2="23" y2="23" />
+            <path d="M16 16v1a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" />
+            <path d="M10 5h4a2 2 0 0 1 2 2v3" />
+            <polygon points="23 7 16 12 23 17 23 7" />
+          </svg>
+        </button>
+        <button class="call-btn call-main" id="startEndCallBtn" aria-label="Start or end call">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- VIEW: SCREEN -->
+    <section class="view" id="view-screen" data-view="view-screen">
+      <div class="screen-hero">
+        <svg class="hero-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <line x1="8" y1="21" x2="16" y2="21" />
+          <line x1="12" y1="17" x2="12" y2="21" />
+          <circle cx="12" cy="10" r="2.5" />
+        </svg>
+        <h3>Live Screen Co-Pilot</h3>
+        <p>A floating bubble watches your screen and guides you step by step in natural Pakistani Urdu — voice locked to a friendly female assistant.</p>
+      </div>
+
+      <div class="perm-list">
+        <div class="perm-row" id="permOverlayStatus">
+          <div class="perm-icon alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <div class="perm-text">
+            <span class="perm-title">Overlay Bubble Permission</span>
+            <span class="perm-sub">Required to draw over other apps</span>
+          </div>
+          <span class="perm-badge off">Off</span>
+        </div>
+        <div class="perm-row" id="permScreenStatus">
+          <div class="perm-icon alert">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
+            </svg>
+          </div>
+          <div class="perm-text">
+            <span class="perm-title">Screen Capture Access</span>
+            <span class="perm-sub">Required to read the active screen</span>
+          </div>
+          <span class="perm-badge off">Off</span>
+        </div>
+      </div>
+
+      <button class="launch-btn" id="launchBubbleBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 2 7 12 12 22 7 12 2" />
+          <polyline points="2 17 12 22 22 17" />
+          <polyline points="2 12 12 17 22 12" />
+        </svg>
+        <span>Launch Floating Co-Pilot</span>
+      </button>
+
+      <div class="active-goal-card" id="activeGoalCard">
+        <div class="goal-header">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="6" />
+            <circle cx="12" cy="12" r="2" />
+          </svg>
+          <span>Active Goal</span>
+        </div>
+        <p class="goal-text" id="activeGoalText">No active goal yet. Launch the co-pilot to begin.</p>
+        <div class="goal-footer">
+          <span class="notepad-pill" id="notepadStatusPill">
+            <span class="pill-dot"></span>
+            Notepad Idle
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: NOTES -->
+    <section class="view" id="view-notes" data-view="view-notes">
+      <div class="view-topbar">
+        <h2 class="view-title">Voice Notes</h2>
+        <span class="info-pill">Say "Open notepad" to dictate</span>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input type="text" id="notesSearch" placeholder="Search notes..." autocomplete="off" spellcheck="false" />
+      </div>
+
+      <div class="notes-list" id="notesList"></div>
+    </section>
+
+    <!-- VIEW: HISTORY -->
+    <section class="view" id="view-history" data-view="view-history">
+      <div class="view-topbar">
+        <h2 class="view-title">Session History</h2>
+        <button class="danger-outline-btn" id="clearAllHistoryBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            <path d="M10 11v6M14 11v6" />
+            <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+          </svg>
+          <span>Clear All</span>
+        </button>
+      </div>
+
+      <div class="filter-pills" id="historyFilterPills">
+        <button class="filter-pill active" data-filter="all">All</button>
+        <button class="filter-pill" data-filter="chat">Chats</button>
+        <button class="filter-pill" data-filter="call">Live Calls</button>
+        <button class="filter-pill" data-filter="screen">Screen Guides</button>
+      </div>
+
+      <div class="history-list" id="historyList"></div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-target="view-chat" aria-label="Chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <span>Chat</span>
+    </button>
+    <button class="nav-btn" data-target="view-call" aria-label="Live Call">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+      </svg>
+      <span>Live Call</span>
+    </button>
+    <button class="nav-btn" data-target="view-screen" aria-label="Screen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2" y="3" width="20" height="14" rx="2" />
+        <line x1="8" y1="21" x2="16" y2="21" />
+        <line x1="12" y1="17" x2="12" y2="21" />
+      </svg>
+      <span>Screen</span>
+    </button>
+    <button class="nav-btn" data-target="view-notes" aria-label="Notes">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <line x1="9" y1="13" x2="15" y2="13" />
+        <line x1="9" y1="17" x2="13" y2="17" />
+      </svg>
+      <span>Notes</span>
+    </button>
+    <button class="nav-btn" data-target="view-history" aria-label="History">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 3v5h5" />
+        <path d="M3.05 13A9 9 0 1 0 6 5.3L3 8" />
+        <polyline points="12 7 12 12 15 15" />
+      </svg>
+      <span>History</span>
+    </button>
+  </nav>
+
+</div>
+
+<script src="app.js" defer></script>
+</body>
+  </html>
