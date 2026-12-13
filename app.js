@@ -1,3 +1,11 @@
+const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
+const _origFetch = window.fetch;
+window.fetch = function(url, opts) {
+  if (typeof url === 'string' && url.startsWith('/api/')) {
+    url = API_BASE + url;
+  }
+  return _origFetch.call(this, url, opts);
+};
 /* ==========================================================================
    It's Aura — App Controller
    ========================================================================== */
