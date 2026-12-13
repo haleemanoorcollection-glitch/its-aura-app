@@ -1,0 +1,9 @@
+{
+  "appId": "com.itsaura.copilot",
+  "appName": "It's Aura",
+  "webDir": "www",
+  "server": {
+    "url": "https://pages.dev",
+    "cleartext": true
+  }
+}
