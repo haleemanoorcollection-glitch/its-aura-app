@@ -1,31 +1,31 @@
-/* ==========================================================================
-   It's Aura — App Controller
-   ========================================================================== */
-
 const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
 
 (function () {
   'use strict';
 
-  /* ------------------------------------------------------------------------
+  /* =====================================================================
      Fetch Intercept
-     ------------------------------------------------------------------------ */
+     ===================================================================== */
   const nativeFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
-    if (typeof input === 'string' && input.indexOf('/api/') === 0) {
-      input = API_BASE + input;
-    } else if (input instanceof Request) {
-      const u = input.url;
-      if (u.indexOf('/api/') === 0 || (u.indexOf('http') !== 0 && u.indexOf('/api/') !== -1)) {
-        input = new Request(API_BASE + (u.indexOf('/api/') === 0 ? u : '/api/' + u.split('/api/')[1]), input);
+    try {
+      if (typeof input === 'string' && input.indexOf('/api/') === 0) {
+        input = API_BASE + input;
+      } else if (input instanceof Request) {
+        const u = input.url;
+        const isAbsolute = /^https?:\/\//i.test(u);
+        if (!isAbsolute && u.indexOf('/api/') !== -1) {
+          const idx = u.indexOf('/api/');
+          input = new Request(API_BASE + u.slice(idx), input);
+        }
       }
-    }
+    } catch (e) {}
     return nativeFetch(input, init);
   };
 
-  /* ------------------------------------------------------------------------
+  /* =====================================================================
      IndexedDB Layer
-     ------------------------------------------------------------------------ */
+     ===================================================================== */
   const DB_NAME = 'AuraDB';
   const DB_VERSION = 1;
   let dbPromise = null;
@@ -111,9 +111,9 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     });
   }
 
-  /* ------------------------------------------------------------------------
-     Icon Templates
-     ------------------------------------------------------------------------ */
+  /* =====================================================================
+     Icons & Helpers
+     ===================================================================== */
   const ICONS = {
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>',
@@ -137,44 +137,49 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     if (d.toDateString() === now.toDateString()) {
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
-    return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) +
-      ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ' +
+      d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
-  /* ------------------------------------------------------------------------
+  function formatMMSS(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  /* =====================================================================
      DOM References
-     ------------------------------------------------------------------------ */
-  const modelSwitcher = document.getElementById('modelSwitcher');
+     ===================================================================== */
+  const headerControls = document.getElementById('headerControls');
   const modelSelector = document.getElementById('modelSelector');
+  const voiceSelector = document.getElementById('voiceSelector');
   const navButtons = document.querySelectorAll('.nav-btn');
   const views = document.querySelectorAll('.view');
 
-  /* ------------------------------------------------------------------------
-     Dynamic Model Loading
-     ------------------------------------------------------------------------ */
+  /* =====================================================================
+     Model Loading
+     ===================================================================== */
   let chatModels = [];
   let liveModels = [];
-  const CHAT_PREFERRED = ['gemini-3.5-flash', 'gemini-4-hydrogen'];
-  const LIVE_PREFERRED = ['gemini-4-live'];
+  const CHAT_DEFAULT = 'gemini-3.5-flash';
+  const LIVE_DEFAULT = 'gemini-4-live';
 
   function normalizeModelEntry(entry) {
-    if (typeof entry === 'string') {
-      return { id: entry, label: entry };
-    }
+    if (typeof entry === 'string') return { id: entry, label: entry };
     if (entry && typeof entry === 'object') {
       const id = entry.id || entry.name || entry.model || entry.value || '';
       const label = entry.label || entry.displayName || entry.title || id;
-      return { id: id, label: label };
+      return id ? { id: id, label: label } : null;
     }
     return null;
   }
 
-  function normalizeModelList(list) {
+  function normalizeList(list) {
     if (!Array.isArray(list)) return [];
     const out = [];
-    list.forEach(function (item) {
-      const norm = normalizeModelEntry(item);
-      if (norm && norm.id) out.push(norm);
+    list.forEach(function (x) {
+      const n = normalizeModelEntry(x);
+      if (n && !out.some(function (o) { return o.id === n.id; })) out.push(n);
     });
     return out;
   }
@@ -184,16 +189,8 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
       const res = await fetch('/api/models', { method: 'GET' });
       const data = await res.json().catch(function () { return null; });
       if (!res.ok || !data) return;
-
-      const rawChat = data.chatModels || data.chat || data.models || [];
-      const rawLive = data.liveModels || data.live || [];
-
-      chatModels = normalizeModelList(rawChat);
-      liveModels = normalizeModelList(rawLive);
-
-      if (chatModels.length === 0 && data.models && Array.isArray(data.models)) {
-        chatModels = normalizeModelList(data.models);
-      }
+      chatModels = normalizeList(data.chatModels || data.chat || []);
+      liveModels = normalizeList(data.liveModels || data.live || []);
     } catch (e) {
       chatModels = [];
       liveModels = [];
@@ -205,8 +202,8 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     const list = which === 'live' ? liveModels : chatModels;
     if (list.length === 0) {
       const opt = document.createElement('option');
-      opt.value = which === 'live' ? 'gemini-2.5-flash-native-audio-preview-09-2025' : 'gemini-2.5-flash';
-      opt.textContent = which === 'live' ? 'Aura Live (default)' : 'Aura Flash 2.5';
+      opt.value = which === 'live' ? LIVE_DEFAULT : CHAT_DEFAULT;
+      opt.textContent = opt.value;
       modelSelector.appendChild(opt);
       return;
     }
@@ -216,20 +213,24 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
       opt.textContent = m.label;
       modelSelector.appendChild(opt);
     });
-    const prefs = which === 'live' ? LIVE_PREFERRED : CHAT_PREFERRED;
-    for (let i = 0; i < prefs.length; i++) {
-      const match = list.find(function (m) { return m.id === prefs[i]; });
-      if (match) {
-        modelSelector.value = match.id;
-        return;
-      }
-    }
-    modelSelector.value = list[0].id;
+    const preferred = which === 'live' ? LIVE_DEFAULT : CHAT_DEFAULT;
+    const match = list.find(function (m) { return m.id === preferred; });
+    modelSelector.value = match ? match.id : list[0].id;
   }
 
-  /* ------------------------------------------------------------------------
+  function updateCallTimerText() {
+    const elapsed = callState.active
+      ? Math.floor((Date.now() - callState.startedAt) / 1000)
+      : 0;
+    callTimer.textContent =
+      formatMMSS(elapsed) + ' · ' +
+      (voiceSelector.value || 'Leda') + ' · ' +
+      (modelSelector.value || LIVE_DEFAULT);
+  }
+
+  /* =====================================================================
      Navigation
-     ------------------------------------------------------------------------ */
+     ===================================================================== */
   let activeViewId = 'view-chat';
 
   function switchView(targetId) {
@@ -240,7 +241,6 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
       if (v.id === targetId) v.classList.add('active');
       else v.classList.remove('active');
     });
-
     navButtons.forEach(function (b) {
       if (b.getAttribute('data-target') === targetId) b.classList.add('active');
       else b.classList.remove('active');
@@ -248,12 +248,17 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
 
     if (targetId === 'view-chat') {
       populateModelSelector('chat');
-      modelSwitcher.classList.add('visible');
+      headerControls.style.display = 'flex';
+      modelSelector.style.display = '';
+      voiceSelector.style.display = 'none';
     } else if (targetId === 'view-call') {
       populateModelSelector('live');
-      modelSwitcher.classList.add('visible');
+      headerControls.style.display = 'flex';
+      modelSelector.style.display = '';
+      voiceSelector.style.display = '';
+      updateCallTimerText();
     } else {
-      modelSwitcher.classList.remove('visible');
+      headerControls.style.display = 'none';
     }
 
     if (targetId === 'view-notes') renderNotes();
@@ -266,9 +271,16 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     });
   });
 
-  /* ========================================================================
+  modelSelector.addEventListener('change', function () {
+    if (activeViewId === 'view-call') updateCallTimerText();
+  });
+  voiceSelector.addEventListener('change', function () {
+    if (activeViewId === 'view-call') updateCallTimerText();
+  });
+
+  /* =====================================================================
      VIEW 1 — TEXT CHAT
-     ======================================================================== */
+     ===================================================================== */
   const chatMessages = document.getElementById('chatMessages');
   const chatInput = document.getElementById('chatInput');
   const sendChatBtn = document.getElementById('sendChatBtn');
@@ -331,7 +343,7 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     });
   }
 
-  function appendAssistantBubble() {
+  function appendAssistantLoader() {
     const row = el('div', 'msg-row assistant');
     const bubble = el('div', 'msg-bubble');
     const loader = el('span', 'loading-dots');
@@ -376,7 +388,7 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     chatInput.value = '';
     autoResizeChatInput();
 
-    const bubble = appendAssistantBubble();
+    const bubble = appendAssistantLoader();
 
     try {
       const res = await fetch('/api/chat', {
@@ -384,10 +396,9 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: chatHistory,
-          model: modelSelector.value
+          model: modelSelector.value || CHAT_DEFAULT
         })
       });
-
       const data = await res.json().catch(function () { return null; });
       if (!res.ok || !data || typeof data.reply !== 'string') {
         bubble.textContent = 'Unable to get a response. Please try again.';
@@ -413,15 +424,18 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     }
   });
 
-  /* ========================================================================
-     VIEW 2 — LIVE CALL
-     ======================================================================== */
+  /* =====================================================================
+     VIEW 2 — GEMINI 4 LIVE CALL
+     ===================================================================== */
   const callVisualizer = document.getElementById('callVisualizer');
   const callStatus = document.getElementById('callStatus');
+  const callTimer = document.getElementById('callTimer');
   const toggleMicBtn = document.getElementById('toggleMicBtn');
   const toggleCamBtn = document.getElementById('toggleCamBtn');
   const startEndCallBtn = document.getElementById('startEndCallBtn');
   const liveCameraPreview = document.getElementById('liveCameraPreview');
+  const liveTranscript = document.getElementById('liveTranscript');
+  const clearTranscriptBtn = document.getElementById('clearTranscriptBtn');
 
   const callState = {
     active: false,
@@ -435,9 +449,12 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     camStream: null,
     camActive: false,
     camInterval: null,
+    timerInterval: null,
     nextPlayTime: 0,
     startedAt: 0,
     model: '',
+    voice: '',
+    transcript: [],
     _speakTimeout: null
   };
 
@@ -464,10 +481,10 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
   function downsampleBuffer(buffer, inRate, outRate) {
     if (outRate === inRate) return buffer;
     const ratio = inRate / outRate;
-    const newLength = Math.round(buffer.length / ratio);
-    const result = new Float32Array(newLength);
+    const newLen = Math.round(buffer.length / ratio);
+    const result = new Float32Array(newLen);
     let oR = 0, oB = 0;
-    while (oR < newLength) {
+    while (oR < newLen) {
       const next = Math.round((oR + 1) * ratio);
       let sum = 0, count = 0;
       for (let i = oB; i < next && i < buffer.length; i++) {
@@ -482,13 +499,13 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
   }
 
   function float32ToPCM16Base64(float32) {
-    const buffer = new ArrayBuffer(float32.length * 2);
-    const view = new DataView(buffer);
+    const buf = new ArrayBuffer(float32.length * 2);
+    const view = new DataView(buf);
     for (let i = 0; i < float32.length; i++) {
       const s = Math.max(-1, Math.min(1, float32[i]));
       view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
     }
-    return base64FromArrayBuffer(buffer);
+    return base64FromArrayBuffer(buf);
   }
 
   function pcm16Base64ToFloat32(b64) {
@@ -500,8 +517,6 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     return out;
   }
 
-  function setCallStatus(text) { callStatus.textContent = text; }
-
   function markSpeaking() {
     callVisualizer.classList.add('speaking');
     if (callState._speakTimeout) clearTimeout(callState._speakTimeout);
@@ -510,14 +525,37 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     }, 600);
   }
 
+  function appendTranscript(role, text) {
+    if (!text) return;
+    const clean = String(text).trim();
+    if (!clean) return;
+    callState.transcript.push({ role: role, text: clean, ts: Date.now() });
+
+    const row = el('div', 'transcript-row ' + role);
+    const who = el('span', 'transcript-who');
+    who.textContent = role === 'user' ? 'You' : 'Gemini';
+    const body = el('span', 'transcript-body');
+    body.textContent = clean;
+    row.appendChild(who);
+    row.appendChild(body);
+    liveTranscript.appendChild(row);
+    liveTranscript.scrollTop = liveTranscript.scrollHeight;
+  }
+
+  function clearTranscriptUI() {
+    liveTranscript.innerHTML = '';
+    callState.transcript = [];
+  }
+
+  clearTranscriptBtn.addEventListener('click', clearTranscriptUI);
+
   function sendRealtimeChunk(b64, mimeType) {
     if (!callState.ws || callState.ws.readyState !== WebSocket.OPEN) return;
-    const payload = {
-      realtimeInput: {
-        mediaChunks: [{ mimeType: mimeType, data: b64 }]
-      }
-    };
-    try { callState.ws.send(JSON.stringify(payload)); } catch (e) {}
+    try {
+      callState.ws.send(JSON.stringify({
+        realtimeInput: { mediaChunks: [{ mimeType: mimeType, data: b64 }] }
+      }));
+    } catch (e) {}
   }
 
   function playPCMChunk(b64) {
@@ -526,11 +564,9 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     const float = pcm16Base64ToFloat32(b64);
     const buffer = ctx.createBuffer(1, float.length, PLAYBACK_SAMPLE_RATE);
     buffer.copyToChannel(float, 0);
-
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(ctx.destination);
-
     const now = ctx.currentTime;
     const startAt = Math.max(now, callState.nextPlayTime || now);
     src.start(startAt);
@@ -553,7 +589,6 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
 
     const processor = ctx.createScriptProcessor(4096, 1, 1);
     callState.micProcessor = processor;
-
     processor.onaudioprocess = function (e) {
       if (!callState.active || callState.micMuted) return;
       const input = e.inputBuffer.getChannelData(0);
@@ -561,7 +596,6 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
       const b64 = float32ToPCM16Base64(down);
       sendRealtimeChunk(b64, 'audio/pcm;rate=16000');
     };
-
     source.connect(processor);
     processor.connect(ctx.destination);
 
@@ -569,87 +603,6 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     await playCtx.resume().catch(function () {});
     callState.playbackContext = playCtx;
     callState.nextPlayTime = 0;
-  }
-
-  async function startCall() {
-    if (callState.active) return;
-    startEndCallBtn.disabled = true;
-    setCallStatus('Connecting...');
-
-    try {
-      const model = modelSelector.value || 'gemini-2.5-flash-native-audio-preview-09-2025';
-      callState.model = model;
-
-      const tokenRes = await fetch('/api/live-token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: model })
-      });
-      const tokenData = await tokenRes.json().catch(function () { return null; });
-      if (!tokenRes.ok || !tokenData || !tokenData.key) {
-        throw new Error('Failed to obtain token');
-      }
-
-      let wsHost = 'generativelanguage.googleapis.com';
-      if (tokenData.wsHost) wsHost = tokenData.wsHost;
-
-      const wsUrl = 'wss://' + wsHost + '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(tokenData.key);
-      const ws = new WebSocket(wsUrl);
-      callState.ws = ws;
-
-      ws.onopen = function () {
-        const setup = {
-          setup: {
-            model: 'models/' + model,
-            generationConfig: { responseModalities: ['AUDIO'] }
-          }
-        };
-        try { ws.send(JSON.stringify(setup)); } catch (e) {}
-      };
-
-      ws.onmessage = async function (event) {
-        let payload = event.data;
-        if (payload instanceof Blob) {
-          try { payload = await payload.text(); } catch (e) { return; }
-        }
-        let msg;
-        try { msg = JSON.parse(payload); } catch (e) { return; }
-
-        if (msg.serverContent) {
-          const sc = msg.serverContent;
-          if (sc.interrupted) {
-            callState.nextPlayTime = 0;
-            if (callState._speakTimeout) clearTimeout(callState._speakTimeout);
-          }
-          const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
-          parts.forEach(function (p) {
-            if (p.inlineData && p.inlineData.data) {
-              playPCMChunk(p.inlineData.data);
-              markSpeaking();
-            }
-          });
-        }
-      };
-
-      ws.onerror = function () { setCallStatus('Connection error'); };
-      ws.onclose = function () { if (callState.active) endCall(false); };
-
-      await beginMicCapture();
-
-      callState.active = true;
-      callState.startedAt = Date.now();
-      callVisualizer.classList.add('active');
-      startEndCallBtn.classList.add('in-call');
-      setCallStatus('Live — speak now');
-      startEndCallBtn.disabled = false;
-    } catch (e) {
-      setCallStatus('Unable to start call');
-      startEndCallBtn.disabled = false;
-      teardownMedia();
-      callState.active = false;
-      callVisualizer.classList.remove('active');
-      startEndCallBtn.classList.remove('in-call');
-    }
   }
 
   async function toggleCamera() {
@@ -674,13 +627,14 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
         if (!callState.active || !callState.camActive) return;
         const track = stream.getVideoTracks()[0];
         if (!track) return;
-        const settings = track.getSettings();
-        canvas.width = settings.width || 640;
-        canvas.height = settings.height || 480;
-        const ctx = canvas.getContext('2d');
-        try { ctx.drawImage(liveCameraPreview, 0, 0, canvas.width, canvas.height); } catch (e) { return; }
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
-        const b64 = dataUrl.split(',')[1];
+        const s = track.getSettings();
+        canvas.width = s.width || 640;
+        canvas.height = s.height || 480;
+        const c2 = canvas.getContext('2d');
+        try { c2.drawImage(liveCameraPreview, 0, 0, canvas.width, canvas.height); }
+        catch (e) { return; }
+        const url = canvas.toDataURL('image/jpeg', 0.6);
+        const b64 = url.split(',')[1];
         if (b64) sendRealtimeChunk(b64, 'image/jpeg');
       }, 1000);
     } catch (e) {}
@@ -732,14 +686,144 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     }
   }
 
+  function startTimerInterval() {
+    stopTimerInterval();
+    updateCallTimerText();
+    callState.timerInterval = setInterval(function () {
+      updateCallTimerText();
+    }, 1000);
+  }
+
+  function stopTimerInterval() {
+    if (callState.timerInterval) {
+      clearInterval(callState.timerInterval);
+      callState.timerInterval = null;
+    }
+  }
+
+  async function startCall() {
+    if (callState.active) return;
+    startEndCallBtn.disabled = true;
+    callStatus.textContent = 'Connecting...';
+
+    try {
+      const model = modelSelector.value || LIVE_DEFAULT;
+      const voice = voiceSelector.value || 'Leda';
+      callState.model = model;
+      callState.voice = voice;
+
+      const tokenRes = await fetch('/api/live-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: model })
+      });
+      const tokenData = await tokenRes.json().catch(function () { return null; });
+      if (!tokenRes.ok || !tokenData || !tokenData.key) {
+        throw new Error('Failed to obtain token');
+      }
+
+      const wsHost = tokenData.wsHost || 'generativelanguage.googleapis.com';
+      const wsUrl = 'wss://' + wsHost +
+        '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' +
+        encodeURIComponent(tokenData.key);
+
+      const ws = new WebSocket(wsUrl);
+      callState.ws = ws;
+
+      ws.onopen = function () {
+        const setup = {
+          setup: {
+            model: 'models/' + model,
+            generationConfig: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName: voice }
+                }
+              }
+            },
+            outputAudioTranscription: {},
+            inputAudioTranscription: {}
+          }
+        };
+        try { ws.send(JSON.stringify(setup)); } catch (e) {}
+      };
+
+      ws.onmessage = async function (event) {
+        let payload = event.data;
+        if (payload instanceof Blob) {
+          try { payload = await payload.text(); } catch (e) { return; }
+        }
+        let msg;
+        try { msg = JSON.parse(payload); } catch (e) { return; }
+
+        if (msg.serverContent) {
+          const sc = msg.serverContent;
+          if (sc.interrupted) {
+            callState.nextPlayTime = 0;
+            if (callState._speakTimeout) clearTimeout(callState._speakTimeout);
+          }
+
+          if (sc.inputTranscription && sc.inputTranscription.text) {
+            appendTranscript('user', sc.inputTranscription.text);
+          }
+          if (sc.outputTranscription && sc.outputTranscription.text) {
+            appendTranscript('model', sc.outputTranscription.text);
+          }
+
+          const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
+          parts.forEach(function (p) {
+            if (p.inlineData && p.inlineData.data) {
+              playPCMChunk(p.inlineData.data);
+              markSpeaking();
+            }
+            if (p.text && sc.outputTranscription === undefined) {
+              appendTranscript('model', p.text);
+            }
+          });
+        }
+      };
+
+      ws.onerror = function () { callStatus.textContent = 'Connection error'; };
+      ws.onclose = function () {
+        if (callState.active) endCall(false);
+      };
+
+      await beginMicCapture();
+
+      callState.active = true;
+      callState.startedAt = Date.now();
+      callVisualizer.classList.add('active');
+      startEndCallBtn.classList.add('in-call');
+      callStatus.textContent = 'Live — speak now';
+      startTimerInterval();
+      startEndCallBtn.disabled = false;
+    } catch (e) {
+      callStatus.textContent = 'Unable to start call';
+      startEndCallBtn.disabled = false;
+      teardownMedia();
+      callState.active = false;
+      callVisualizer.classList.remove('active');
+      startEndCallBtn.classList.remove('in-call');
+      stopTimerInterval();
+    }
+  }
+
   async function endCall(closeWs) {
     if (!callState.active && !callState.ws) return;
-    const duration = callState.startedAt ? Math.round((Date.now() - callState.startedAt) / 1000) : 0;
+    const duration = callState.startedAt
+      ? Math.round((Date.now() - callState.startedAt) / 1000)
+      : 0;
+    const durationText = formatMMSS(duration);
+    const model = callState.model;
+    const voice = callState.voice;
+
     callState.active = false;
     callVisualizer.classList.remove('active');
     callVisualizer.classList.remove('speaking');
     startEndCallBtn.classList.remove('in-call');
-    setCallStatus('Ready for Live Call');
+    callStatus.textContent = 'Tap to start a live call';
+    stopTimerInterval();
     teardownMedia();
 
     if (closeWs !== false && callState.ws) {
@@ -747,16 +831,23 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     }
     callState.ws = null;
 
-    try {
-      await dbAdd('history', {
-        type: 'call',
-        title: 'Live Call Session',
-        summary: 'Duration ' + duration + 's',
-        timestamp: Date.now()
-      });
-    } catch (e) {}
+    if (callState.transcript.length > 0) {
+      const summary = callState.transcript.slice(0, 3).map(function (t) {
+        return (t.role === 'user' ? 'You: ' : 'Gemini: ') + t.text;
+      }).join(' | ').slice(0, 260);
+      try {
+        await dbAdd('history', {
+          type: 'call',
+          title: 'Live Call · ' + durationText + ' · ' + voice + ' · ' + model,
+          summary: summary,
+          timestamp: Date.now()
+        });
+      } catch (e) {}
+    }
 
+    callState.transcript = [];
     if (activeViewId === 'view-history') renderHistory();
+    updateCallTimerText();
   }
 
   startEndCallBtn.addEventListener('click', function () {
@@ -783,9 +874,9 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
 
   toggleCamBtn.addEventListener('click', toggleCamera);
 
-  /* ========================================================================
+  /* =====================================================================
      VIEW 3 — SCREEN CO-PILOT
-     ======================================================================== */
+     ===================================================================== */
   const permOverlayStatus = document.getElementById('permOverlayStatus');
   const permScreenStatus = document.getElementById('permScreenStatus');
   const launchBubbleBtn = document.getElementById('launchBubbleBtn');
@@ -821,18 +912,25 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
 
   function refreshPermissions() {
     const bridge = window.AuraNative;
-    if (bridge && typeof bridge.checkPermissions === 'function') {
+    if (bridge && typeof bridge.hasOverlayPermission === 'function') {
       try {
-        const res = bridge.checkPermissions();
-        let parsed = res;
-        if (typeof res === 'string') { try { parsed = JSON.parse(res); } catch (e) {} }
-        if (parsed) {
-          updatePermRow(permOverlayStatus, !!parsed.overlay);
-          updatePermRow(permScreenStatus, !!parsed.screenCapture);
-        }
-      } catch (e) {}
+        const overlayOk = !!bridge.hasOverlayPermission();
+        updatePermRow(permOverlayStatus, overlayOk);
+      } catch (e) {
+        updatePermRow(permOverlayStatus, false, 'Unable to check permission');
+      }
     } else {
       updatePermRow(permOverlayStatus, false, 'Native permission unavailable in browser');
+    }
+
+    if (bridge && typeof bridge.hasScreenCapturePermission === 'function') {
+      try {
+        const capOk = !!bridge.hasScreenCapturePermission();
+        updatePermRow(permScreenStatus, capOk);
+      } catch (e) {
+        updatePermRow(permScreenStatus, false, 'Unable to check permission');
+      }
+    } else {
       updatePermRow(permScreenStatus, false, 'Native permission unavailable in browser');
     }
   }
@@ -841,7 +939,8 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     if (!notepadStatusPill) return;
     if (isNotepadActive) {
       notepadStatusPill.classList.add('active');
-      notepadStatusPill.innerHTML = '<span class="pill-dot"></span>Notepad Active — ' + notepadBuffer.length + ' segment(s)';
+      notepadStatusPill.innerHTML =
+        '<span class="pill-dot"></span>Notepad Active — ' + notepadBuffer.length + ' segment(s)';
     } else {
       notepadStatusPill.classList.remove('active');
       notepadStatusPill.innerHTML = '<span class="pill-dot"></span>Notepad Idle';
@@ -876,8 +975,14 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
         u.rate = 1.0;
         u.pitch = 1.1;
         const voices = window.speechSynthesis.getVoices();
-        let chosen = voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf('ur') === 0; });
-        if (!chosen) chosen = voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf('hi-in') === 0; });
+        let chosen = voices.find(function (v) {
+          return v.lang && v.lang.toLowerCase().indexOf('ur') === 0;
+        });
+        if (!chosen) {
+          chosen = voices.find(function (v) {
+            return v.lang && v.lang.toLowerCase().indexOf('hi-in') === 0;
+          });
+        }
         if (chosen) u.voice = chosen;
         window.speechSynthesis.speak(u);
       } catch (e) {}
@@ -895,7 +1000,8 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     }
     updateActiveGoalCard();
     if (activeGoalText) {
-      activeGoalText.textContent = 'Floating Co-Pilot is available inside the Android app. Open It\'s Aura on your phone to launch it.';
+      activeGoalText.textContent =
+        'Floating Co-Pilot is available inside the Android app. Open It\'s Aura on your phone to launch it.';
     }
   });
 
@@ -905,21 +1011,18 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
         speakUrdu('Please pehle capture screen option on karein.');
         return;
       }
-
       const payload = {
         imageBase64: imageBase64 || '',
         audioBase64: audioBase64 || '',
-        audioMimeType: audioMimeType || 'audio/webm',
+        audioMimeType: audioMimeType || 'audio/mp4',
         previousGoal: previousGoal || '',
         isNotepadActive: isNotepadActive
       };
-
       const res = await fetch('/api/screen-guide', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-
       const data = await res.json().catch(function () { return null; });
       if (!res.ok || !data || !data.action) return;
 
@@ -930,13 +1033,11 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
           updateActiveGoalCard();
           speakUrdu(data.speech || '');
           break;
-
         case 'NOTEPAD_APPEND':
           if (data.noteText) notepadBuffer.push(data.noteText);
           updateActiveGoalCard();
           if (data.speech) speakUrdu(data.speech);
           break;
-
         case 'NOTEPAD_STOP':
           if (notepadBuffer.length > 0) {
             try {
@@ -952,13 +1053,11 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
           renderNotes();
           speakUrdu(data.speech || '');
           break;
-
         case 'GUIDE':
           if (data.goal) previousGoal = data.goal;
           updateActiveGoalCard();
           speakUrdu(data.speech || '');
           break;
-
         default:
           break;
       }
@@ -970,9 +1069,9 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     } catch (e) {}
   };
 
-  /* ========================================================================
+  /* =====================================================================
      VIEW 4 — NOTES
-     ======================================================================== */
+     ===================================================================== */
   const notesList = document.getElementById('notesList');
   const notesSearch = document.getElementById('notesSearch');
 
@@ -985,9 +1084,11 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
 
   function renderNotes() {
     loadNotes().then(function () {
-      const query = (notesSearch.value || '').trim().toLowerCase();
-      const filtered = query
-        ? notesCache.filter(function (n) { return (n.text || '').toLowerCase().indexOf(query) !== -1; })
+      const q = (notesSearch.value || '').trim().toLowerCase();
+      const filtered = q
+        ? notesCache.filter(function (n) {
+            return (n.text || '').toLowerCase().indexOf(q) !== -1;
+          })
         : notesCache;
 
       notesList.innerHTML = '';
@@ -995,7 +1096,8 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
       if (filtered.length === 0) {
         const empty = el('div', 'empty-state');
         empty.innerHTML = ICONS.empty + '<p>' +
-          (query ? 'No notes match your search.' : 'No voice notes yet. Say "Open notepad" inside the app to start dictating.') +
+          (q ? 'No notes match your search.'
+             : 'No voice notes yet. Say "Open notepad" inside the app to start dictating.') +
           '</p>';
         notesList.appendChild(empty);
         return;
@@ -1061,9 +1163,9 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
 
   notesSearch.addEventListener('input', renderNotes);
 
-  /* ========================================================================
+  /* =====================================================================
      VIEW 5 — HISTORY
-     ======================================================================== */
+     ===================================================================== */
   const historyList = document.getElementById('historyList');
   const historyFilterPills = document.getElementById('historyFilterPills');
   const clearAllHistoryBtn = document.getElementById('clearAllHistoryBtn');
@@ -1098,7 +1200,8 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
       filtered.forEach(function (item) {
         const card = el('div', 'history-card');
 
-        const badge = el('div', 'history-badge' + (item.type === 'call' ? ' call' : item.type === 'screen' ? ' screen' : ''));
+        const badge = el('div', 'history-badge' +
+          (item.type === 'call' ? ' call' : item.type === 'screen' ? ' screen' : ''));
         if (item.type === 'call') badge.innerHTML = ICONS.call;
         else if (item.type === 'screen') badge.innerHTML = ICONS.screen;
         else badge.innerHTML = ICONS.chat;
@@ -1106,7 +1209,10 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
 
         const body = el('div', 'history-body');
         const title = el('div', 'history-title');
-        title.textContent = item.title || (item.type === 'call' ? 'Live Call Session' : item.type === 'screen' ? 'Screen Guide Session' : 'Chat session');
+        title.textContent = item.title ||
+          (item.type === 'call' ? 'Live Call Session'
+            : item.type === 'screen' ? 'Screen Guide Session'
+            : 'Chat session');
         const meta = el('div', 'history-time');
         meta.textContent = formatTime(item.timestamp);
         body.appendChild(title);
@@ -1154,9 +1260,9 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     } catch (e) {}
   });
 
-  /* ========================================================================
+  /* =====================================================================
      BOOT
-     ======================================================================== */
+     ===================================================================== */
   async function boot() {
     await loadModels();
     refreshPermissions();
@@ -1164,16 +1270,7 @@ const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
     loadNotes();
     loadHistory();
     autoResizeChatInput();
-
-    if (activeViewId === 'view-chat') {
-      populateModelSelector('chat');
-      modelSwitcher.classList.add('visible');
-    } else if (activeViewId === 'view-call') {
-      populateModelSelector('live');
-      modelSwitcher.classList.add('visible');
-    } else {
-      modelSwitcher.classList.remove('visible');
-    }
+    switchView('view-chat');
 
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.getVoices(); } catch (e) {}
