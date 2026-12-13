@@ -1,17 +1,27 @@
-const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
-const _origFetch = window.fetch;
-window.fetch = function(url, opts) {
-  if (typeof url === 'string' && url.startsWith('/api/')) {
-    url = API_BASE + url;
-  }
-  return _origFetch.call(this, url, opts);
-};
 /* ==========================================================================
    It's Aura — App Controller
    ========================================================================== */
 
+const API_BASE = ['https:/', 'its-aura.pages.dev'].join('/');
+
 (function () {
   'use strict';
+
+  /* ------------------------------------------------------------------------
+     Fetch Intercept
+     ------------------------------------------------------------------------ */
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    if (typeof input === 'string' && input.indexOf('/api/') === 0) {
+      input = API_BASE + input;
+    } else if (input instanceof Request) {
+      const u = input.url;
+      if (u.indexOf('/api/') === 0 || (u.indexOf('http') !== 0 && u.indexOf('/api/') !== -1)) {
+        input = new Request(API_BASE + (u.indexOf('/api/') === 0 ? u : '/api/' + u.split('/api/')[1]), input);
+      }
+    }
+    return nativeFetch(input, init);
+  };
 
   /* ------------------------------------------------------------------------
      IndexedDB Layer
@@ -27,13 +37,13 @@ window.fetch = function(url, opts) {
       req.onupgradeneeded = function (e) {
         const db = e.target.result;
         if (!db.objectStoreNames.contains('notes')) {
-          const notesStore = db.createObjectStore('notes', { keyPath: 'id', autoIncrement: true });
-          notesStore.createIndex('timestamp', 'timestamp');
+          const s = db.createObjectStore('notes', { keyPath: 'id', autoIncrement: true });
+          s.createIndex('timestamp', 'timestamp');
         }
         if (!db.objectStoreNames.contains('history')) {
-          const histStore = db.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
-          histStore.createIndex('timestamp', 'timestamp');
-          histStore.createIndex('type', 'type');
+          const s = db.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
+          s.createIndex('timestamp', 'timestamp');
+          s.createIndex('type', 'type');
         }
       };
       req.onsuccess = function (e) { resolve(e.target.result); };
@@ -102,7 +112,7 @@ window.fetch = function(url, opts) {
   }
 
   /* ------------------------------------------------------------------------
-     SVG Icon Helpers
+     Icon Templates
      ------------------------------------------------------------------------ */
   const ICONS = {
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
@@ -114,27 +124,17 @@ window.fetch = function(url, opts) {
   };
 
   function el(tag, cls, html) {
-    const node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (html !== undefined) node.innerHTML = html;
-    return node;
-  }
-
-  function escapeHtml(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html !== undefined) n.innerHTML = html;
+    return n;
   }
 
   function formatTime(ts) {
     if (!ts) return '';
     const d = new Date(ts);
     const now = new Date();
-    const sameDay = d.toDateString() === now.toDateString();
-    if (sameDay) {
+    if (d.toDateString() === now.toDateString()) {
       return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) +
@@ -150,27 +150,112 @@ window.fetch = function(url, opts) {
   const views = document.querySelectorAll('.view');
 
   /* ------------------------------------------------------------------------
+     Dynamic Model Loading
+     ------------------------------------------------------------------------ */
+  let chatModels = [];
+  let liveModels = [];
+  const CHAT_PREFERRED = ['gemini-3.5-flash', 'gemini-4-hydrogen'];
+  const LIVE_PREFERRED = ['gemini-4-live'];
+
+  function normalizeModelEntry(entry) {
+    if (typeof entry === 'string') {
+      return { id: entry, label: entry };
+    }
+    if (entry && typeof entry === 'object') {
+      const id = entry.id || entry.name || entry.model || entry.value || '';
+      const label = entry.label || entry.displayName || entry.title || id;
+      return { id: id, label: label };
+    }
+    return null;
+  }
+
+  function normalizeModelList(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    list.forEach(function (item) {
+      const norm = normalizeModelEntry(item);
+      if (norm && norm.id) out.push(norm);
+    });
+    return out;
+  }
+
+  async function loadModels() {
+    try {
+      const res = await fetch('/api/models', { method: 'GET' });
+      const data = await res.json().catch(function () { return null; });
+      if (!res.ok || !data) return;
+
+      const rawChat = data.chatModels || data.chat || data.models || [];
+      const rawLive = data.liveModels || data.live || [];
+
+      chatModels = normalizeModelList(rawChat);
+      liveModels = normalizeModelList(rawLive);
+
+      if (chatModels.length === 0 && data.models && Array.isArray(data.models)) {
+        chatModels = normalizeModelList(data.models);
+      }
+    } catch (e) {
+      chatModels = [];
+      liveModels = [];
+    }
+  }
+
+  function populateModelSelector(which) {
+    modelSelector.innerHTML = '';
+    const list = which === 'live' ? liveModels : chatModels;
+    if (list.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = which === 'live' ? 'gemini-2.5-flash-native-audio-preview-09-2025' : 'gemini-2.5-flash';
+      opt.textContent = which === 'live' ? 'Aura Live (default)' : 'Aura Flash 2.5';
+      modelSelector.appendChild(opt);
+      return;
+    }
+    list.forEach(function (m) {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.label;
+      modelSelector.appendChild(opt);
+    });
+    const prefs = which === 'live' ? LIVE_PREFERRED : CHAT_PREFERRED;
+    for (let i = 0; i < prefs.length; i++) {
+      const match = list.find(function (m) { return m.id === prefs[i]; });
+      if (match) {
+        modelSelector.value = match.id;
+        return;
+      }
+    }
+    modelSelector.value = list[0].id;
+  }
+
+  /* ------------------------------------------------------------------------
      Navigation
      ------------------------------------------------------------------------ */
-  const MODEL_VISIBLE_VIEWS = ['view-chat', 'view-call'];
   let activeViewId = 'view-chat';
 
   function switchView(targetId) {
     if (!targetId) return;
     activeViewId = targetId;
+
     views.forEach(function (v) {
       if (v.id === targetId) v.classList.add('active');
       else v.classList.remove('active');
     });
+
     navButtons.forEach(function (b) {
       if (b.getAttribute('data-target') === targetId) b.classList.add('active');
       else b.classList.remove('active');
     });
-    if (MODEL_VISIBLE_VIEWS.indexOf(targetId) !== -1) {
+
+    if (targetId === 'view-chat') {
+      populateModelSelector('chat');
+      modelSwitcher.classList.add('visible');
+    } else if (targetId === 'view-call') {
+      populateModelSelector('live');
       modelSwitcher.classList.add('visible');
     } else {
       modelSwitcher.classList.remove('visible');
     }
+
     if (targetId === 'view-notes') renderNotes();
     if (targetId === 'view-history') renderHistory();
   }
@@ -180,8 +265,6 @@ window.fetch = function(url, opts) {
       switchView(btn.getAttribute('data-target'));
     });
   });
-
-  modelSwitcher.classList.add('visible');
 
   /* ========================================================================
      VIEW 1 — TEXT CHAT
@@ -215,17 +298,17 @@ window.fetch = function(url, opts) {
 
   function renderAssistantText(container, text) {
     container.textContent = '';
-    const parts = text.split(/```/);
+    const parts = String(text || '').split(/```/);
     parts.forEach(function (part, i) {
       if (i % 2 === 1) {
         const pre = el('pre');
         const code = el('code');
-        const firstNewline = part.indexOf('\n');
+        const nl = part.indexOf('\n');
         let lang = '';
         let body = part;
-        if (firstNewline !== -1) {
-          lang = part.slice(0, firstNewline).trim();
-          body = part.slice(firstNewline + 1);
+        if (nl !== -1) {
+          lang = part.slice(0, nl).trim();
+          body = part.slice(nl + 1);
         }
         code.textContent = body.replace(/\n$/, '');
         if (lang) code.setAttribute('data-lang', lang);
@@ -236,7 +319,7 @@ window.fetch = function(url, opts) {
         const chunks = part.split(/(`[^`]+`)/g);
         chunks.forEach(function (c) {
           if (!c) return;
-          if (c.startsWith('`') && c.endsWith('`') && c.length >= 2) {
+          if (c.charAt(0) === '`' && c.charAt(c.length - 1) === '`' && c.length >= 2) {
             const cEl = el('code');
             cEl.textContent = c.slice(1, -1);
             container.appendChild(cEl);
@@ -251,7 +334,6 @@ window.fetch = function(url, opts) {
   function appendAssistantBubble() {
     const row = el('div', 'msg-row assistant');
     const bubble = el('div', 'msg-bubble');
-    bubble.innerHTML = '';
     const loader = el('span', 'loading-dots');
     loader.innerHTML = '<span></span><span></span><span></span>';
     bubble.appendChild(loader);
@@ -267,13 +349,11 @@ window.fetch = function(url, opts) {
     const firstUser = userMsgs[0].parts[0].text;
     const lastModel = chatHistory.filter(function (m) { return m.role === 'model'; }).pop();
     const summary = lastModel ? lastModel.parts[0].text.slice(0, 220) : '';
-    const title = firstUser.slice(0, 60) || 'Chat session';
-    const now = Date.now();
     const record = {
       type: 'chat',
-      title: title,
+      title: (firstUser || 'Chat session').slice(0, 60),
       summary: summary,
-      timestamp: now
+      timestamp: Date.now()
     };
     try {
       if (currentChatRecordId) {
@@ -282,7 +362,7 @@ window.fetch = function(url, opts) {
       } else {
         currentChatRecordId = await dbAdd('history', record);
       }
-    } catch (e) { /* silent */ }
+    } catch (e) {}
   }
 
   async function sendChat() {
@@ -309,7 +389,6 @@ window.fetch = function(url, opts) {
       });
 
       const data = await res.json().catch(function () { return null; });
-
       if (!res.ok || !data || typeof data.reply !== 'string') {
         bubble.textContent = 'Unable to get a response. Please try again.';
       } else {
@@ -358,9 +437,8 @@ window.fetch = function(url, opts) {
     camInterval: null,
     nextPlayTime: 0,
     startedAt: 0,
-    model: 'gemini-2.5-flash-native-audio-preview-09-2025',
-    pendingAudioQueue: [],
-    recordingTurn: false
+    model: '',
+    _speakTimeout: null
   };
 
   const MIC_SAMPLE_RATE = 16000;
@@ -378,29 +456,27 @@ window.fetch = function(url, opts) {
 
   function arrayBufferFromBase64(b64) {
     const binary = atob(b64);
-    const len = binary.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return bytes.buffer;
   }
 
-  function downsampleBuffer(buffer, inSampleRate, outSampleRate) {
-    if (outSampleRate === inSampleRate) return buffer;
-    const ratio = inSampleRate / outSampleRate;
+  function downsampleBuffer(buffer, inRate, outRate) {
+    if (outRate === inRate) return buffer;
+    const ratio = inRate / outRate;
     const newLength = Math.round(buffer.length / ratio);
     const result = new Float32Array(newLength);
-    let offsetResult = 0;
-    let offsetBuffer = 0;
-    while (offsetResult < newLength) {
-      const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
-      let accum = 0, count = 0;
-      for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
-        accum += buffer[i];
+    let oR = 0, oB = 0;
+    while (oR < newLength) {
+      const next = Math.round((oR + 1) * ratio);
+      let sum = 0, count = 0;
+      for (let i = oB; i < next && i < buffer.length; i++) {
+        sum += buffer[i];
         count++;
       }
-      result[offsetResult] = count > 0 ? accum / count : 0;
-      offsetResult++;
-      offsetBuffer = nextOffsetBuffer;
+      result[oR] = count > 0 ? sum / count : 0;
+      oR++;
+      oB = next;
     }
     return result;
   }
@@ -409,134 +485,61 @@ window.fetch = function(url, opts) {
     const buffer = new ArrayBuffer(float32.length * 2);
     const view = new DataView(buffer);
     for (let i = 0; i < float32.length; i++) {
-      let s = Math.max(-1, Math.min(1, float32[i]));
+      const s = Math.max(-1, Math.min(1, float32[i]));
       view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
     }
     return base64FromArrayBuffer(buffer);
   }
 
   function pcm16Base64ToFloat32(b64) {
-    const arrBuf = arrayBufferFromBase64(b64);
-    const view = new DataView(arrBuf);
-    const sampleCount = arrBuf.byteLength / 2;
-    const out = new Float32Array(sampleCount);
-    for (let i = 0; i < sampleCount; i++) {
-      out[i] = view.getInt16(i * 2, true) / 0x8000;
-    }
+    const buf = arrayBufferFromBase64(b64);
+    const view = new DataView(buf);
+    const n = buf.byteLength / 2;
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) out[i] = view.getInt16(i * 2, true) / 0x8000;
     return out;
   }
 
-  function setCallStatus(text) {
-    callStatus.textContent = text;
-  }
-
-  function clearSpeakingTimer() {
-    if (callState._speakTimeout) {
-      clearTimeout(callState._speakTimeout);
-      callState._speakTimeout = null;
-    }
-  }
+  function setCallStatus(text) { callStatus.textContent = text; }
 
   function markSpeaking() {
     callVisualizer.classList.add('speaking');
-    clearSpeakingTimer();
+    if (callState._speakTimeout) clearTimeout(callState._speakTimeout);
     callState._speakTimeout = setTimeout(function () {
       callVisualizer.classList.remove('speaking');
     }, 600);
   }
 
-  async function startCall() {
-    if (callState.active) return;
-    startEndCallBtn.disabled = true;
-    setCallStatus('Connecting...');
-
-    try {
-      const tokenRes = await fetch('/api/live-token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({})
-      });
-      const tokenData = await tokenRes.json().catch(function () { return null; });
-      if (!tokenRes.ok || !tokenData || !tokenData.key) {
-        throw new Error('Failed to obtain session token');
+  function sendRealtimeChunk(b64, mimeType) {
+    if (!callState.ws || callState.ws.readyState !== WebSocket.OPEN) return;
+    const payload = {
+      realtimeInput: {
+        mediaChunks: [{ mimeType: mimeType, data: b64 }]
       }
-      callState.model = tokenData.model || callState.model;
+    };
+    try { callState.ws.send(JSON.stringify(payload)); } catch (e) {}
+  }
 
-      const wsUrl = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(tokenData.key);
-      const ws = new WebSocket(wsUrl);
-      callState.ws = ws;
+  function playPCMChunk(b64) {
+    const ctx = callState.playbackContext;
+    if (!ctx) return;
+    const float = pcm16Base64ToFloat32(b64);
+    const buffer = ctx.createBuffer(1, float.length, PLAYBACK_SAMPLE_RATE);
+    buffer.copyToChannel(float, 0);
 
-      ws.onopen = function () {
-        const setup = {
-          setup: {
-            model: 'models/' + callState.model,
-            generationConfig: {
-              responseModalities: ['AUDIO']
-            }
-          }
-        };
-        try { ws.send(JSON.stringify(setup)); } catch (e) {}
-      };
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
 
-      ws.onmessage = async function (event) {
-        let payload = event.data;
-        if (payload instanceof Blob) {
-          try { payload = await payload.text(); } catch (e) { return; }
-        }
-        let msg;
-        try { msg = JSON.parse(payload); } catch (e) { return; }
-
-        if (msg.serverContent) {
-          const sc = msg.serverContent;
-          if (sc.interrupted) {
-            callState.nextPlayTime = 0;
-            clearSpeakingTimer();
-          }
-          const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
-          parts.forEach(function (p) {
-            if (p.inlineData && p.inlineData.data) {
-              playPCMChunk(p.inlineData.data);
-              markSpeaking();
-            }
-          });
-        }
-      };
-
-      ws.onerror = function () {
-        setCallStatus('Connection error');
-      };
-
-      ws.onclose = function () {
-        if (callState.active) {
-          endCall(false);
-        }
-      };
-
-      await beginMicCapture();
-
-      callState.active = true;
-      callState.startedAt = Date.now();
-      callVisualizer.classList.add('active');
-      startEndCallBtn.classList.add('in-call');
-      setCallStatus('Live — speak now');
-      startEndCallBtn.disabled = false;
-    } catch (e) {
-      setCallStatus('Unable to start call');
-      startEndCallBtn.disabled = false;
-      teardownMedia();
-      callState.active = false;
-      callVisualizer.classList.remove('active');
-      startEndCallBtn.classList.remove('in-call');
-    }
+    const now = ctx.currentTime;
+    const startAt = Math.max(now, callState.nextPlayTime || now);
+    src.start(startAt);
+    callState.nextPlayTime = startAt + buffer.duration;
   }
 
   async function beginMicCapture() {
     const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      }
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
     callState.micStream = stream;
 
@@ -568,36 +571,85 @@ window.fetch = function(url, opts) {
     callState.nextPlayTime = 0;
   }
 
-  function sendRealtimeChunk(b64, mimeType) {
-    if (!callState.ws || callState.ws.readyState !== WebSocket.OPEN) return;
-    const payload = {
-      realtimeInput: {
-        mediaChunks: [
-          {
-            mimeType: mimeType,
-            data: b64
-          }
-        ]
+  async function startCall() {
+    if (callState.active) return;
+    startEndCallBtn.disabled = true;
+    setCallStatus('Connecting...');
+
+    try {
+      const model = modelSelector.value || 'gemini-2.5-flash-native-audio-preview-09-2025';
+      callState.model = model;
+
+      const tokenRes = await fetch('/api/live-token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: model })
+      });
+      const tokenData = await tokenRes.json().catch(function () { return null; });
+      if (!tokenRes.ok || !tokenData || !tokenData.key) {
+        throw new Error('Failed to obtain token');
       }
-    };
-    try { callState.ws.send(JSON.stringify(payload)); } catch (e) {}
-  }
 
-  function playPCMChunk(b64) {
-    const ctx = callState.playbackContext;
-    if (!ctx) return;
-    const float = pcm16Base64ToFloat32(b64);
-    const buffer = ctx.createBuffer(1, float.length, PLAYBACK_SAMPLE_RATE);
-    buffer.copyToChannel(float, 0);
+      let wsHost = 'generativelanguage.googleapis.com';
+      if (tokenData.wsHost) wsHost = tokenData.wsHost;
 
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    src.connect(ctx.destination);
+      const wsUrl = 'wss://' + wsHost + '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent(tokenData.key);
+      const ws = new WebSocket(wsUrl);
+      callState.ws = ws;
 
-    const now = ctx.currentTime;
-    const startAt = Math.max(now, callState.nextPlayTime || now);
-    src.start(startAt);
-    callState.nextPlayTime = startAt + buffer.duration;
+      ws.onopen = function () {
+        const setup = {
+          setup: {
+            model: 'models/' + model,
+            generationConfig: { responseModalities: ['AUDIO'] }
+          }
+        };
+        try { ws.send(JSON.stringify(setup)); } catch (e) {}
+      };
+
+      ws.onmessage = async function (event) {
+        let payload = event.data;
+        if (payload instanceof Blob) {
+          try { payload = await payload.text(); } catch (e) { return; }
+        }
+        let msg;
+        try { msg = JSON.parse(payload); } catch (e) { return; }
+
+        if (msg.serverContent) {
+          const sc = msg.serverContent;
+          if (sc.interrupted) {
+            callState.nextPlayTime = 0;
+            if (callState._speakTimeout) clearTimeout(callState._speakTimeout);
+          }
+          const parts = (sc.modelTurn && sc.modelTurn.parts) || [];
+          parts.forEach(function (p) {
+            if (p.inlineData && p.inlineData.data) {
+              playPCMChunk(p.inlineData.data);
+              markSpeaking();
+            }
+          });
+        }
+      };
+
+      ws.onerror = function () { setCallStatus('Connection error'); };
+      ws.onclose = function () { if (callState.active) endCall(false); };
+
+      await beginMicCapture();
+
+      callState.active = true;
+      callState.startedAt = Date.now();
+      callVisualizer.classList.add('active');
+      startEndCallBtn.classList.add('in-call');
+      setCallStatus('Live — speak now');
+      startEndCallBtn.disabled = false;
+    } catch (e) {
+      setCallStatus('Unable to start call');
+      startEndCallBtn.disabled = false;
+      teardownMedia();
+      callState.active = false;
+      callVisualizer.classList.remove('active');
+      startEndCallBtn.classList.remove('in-call');
+    }
   }
 
   async function toggleCamera() {
@@ -626,12 +678,12 @@ window.fetch = function(url, opts) {
         canvas.width = settings.width || 640;
         canvas.height = settings.height || 480;
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(liveCameraPreview, 0, 0, canvas.width, canvas.height);
+        try { ctx.drawImage(liveCameraPreview, 0, 0, canvas.width, canvas.height); } catch (e) { return; }
         const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
         const b64 = dataUrl.split(',')[1];
         if (b64) sendRealtimeChunk(b64, 'image/jpeg');
       }, 1000);
-    } catch (e) { /* camera unavailable */ }
+    } catch (e) {}
   }
 
   function stopCamera() {
@@ -674,7 +726,10 @@ window.fetch = function(url, opts) {
       callState.micStream = null;
     }
     stopCamera();
-    clearSpeakingTimer();
+    if (callState._speakTimeout) {
+      clearTimeout(callState._speakTimeout);
+      callState._speakTimeout = null;
+    }
   }
 
   async function endCall(closeWs) {
@@ -699,17 +754,14 @@ window.fetch = function(url, opts) {
         summary: 'Duration ' + duration + 's',
         timestamp: Date.now()
       });
-    } catch (e) { /* silent */ }
+    } catch (e) {}
 
     if (activeViewId === 'view-history') renderHistory();
   }
 
   startEndCallBtn.addEventListener('click', function () {
-    if (callState.active) {
-      endCall(true);
-    } else {
-      startCall();
-    }
+    if (callState.active) endCall(true);
+    else startCall();
   });
 
   toggleMicBtn.addEventListener('click', function () {
@@ -729,12 +781,10 @@ window.fetch = function(url, opts) {
     }
   });
 
-  toggleCamBtn.addEventListener('click', function () {
-    toggleCamera();
-  });
+  toggleCamBtn.addEventListener('click', toggleCamera);
 
   /* ========================================================================
-     VIEW 3 — SCREEN CO-PILOT & NOTEPAD BRIDGE
+     VIEW 3 — SCREEN CO-PILOT
      ======================================================================== */
   const permOverlayStatus = document.getElementById('permOverlayStatus');
   const permScreenStatus = document.getElementById('permScreenStatus');
@@ -746,9 +796,11 @@ window.fetch = function(url, opts) {
   let isNotepadActive = false;
   let notepadBuffer = [];
 
-  function updatePermRow(rowEl, granted, labelText) {
+  function updatePermRow(rowEl, granted, customSub) {
+    if (!rowEl) return;
     const iconEl = rowEl.querySelector('.perm-icon');
     const badgeEl = rowEl.querySelector('.perm-badge');
+    const subEl = rowEl.querySelector('.perm-sub');
     if (granted) {
       iconEl.classList.remove('alert');
       iconEl.classList.add('ok');
@@ -764,10 +816,7 @@ window.fetch = function(url, opts) {
       badgeEl.classList.add('off');
       badgeEl.textContent = 'Off';
     }
-    if (labelText) {
-      const sub = rowEl.querySelector('.perm-sub');
-      if (sub) sub.textContent = labelText;
-    }
+    if (customSub && subEl) subEl.textContent = customSub;
   }
 
   function refreshPermissions() {
@@ -789,6 +838,7 @@ window.fetch = function(url, opts) {
   }
 
   function updateNotepadPill() {
+    if (!notepadStatusPill) return;
     if (isNotepadActive) {
       notepadStatusPill.classList.add('active');
       notepadStatusPill.innerHTML = '<span class="pill-dot"></span>Notepad Active — ' + notepadBuffer.length + ' segment(s)';
@@ -799,6 +849,7 @@ window.fetch = function(url, opts) {
   }
 
   function updateActiveGoalCard() {
+    if (!activeGoalText) return;
     if (isNotepadActive) {
       activeGoalText.textContent = notepadBuffer.length > 0
         ? 'Notepad capturing: ' + notepadBuffer.join(' ')
@@ -843,7 +894,9 @@ window.fetch = function(url, opts) {
       } catch (e) {}
     }
     updateActiveGoalCard();
-    activeGoalText.textContent = 'Floating Co-Pilot is available inside the Android app. Open It\'s Aura on your phone to launch it.';
+    if (activeGoalText) {
+      activeGoalText.textContent = 'Floating Co-Pilot is available inside the Android app. Open It\'s Aura on your phone to launch it.';
+    }
   });
 
   window.onAuraScreenFrame = async function (imageBase64, audioBase64, audioMimeType, isCaptureEnabled) {
@@ -914,7 +967,7 @@ window.fetch = function(url, opts) {
       if (bridge && typeof bridge.signalWaveform === 'function') {
         try { bridge.signalWaveform(); } catch (e) {}
       }
-    } catch (e) { /* silent */ }
+    } catch (e) {}
   };
 
   /* ========================================================================
@@ -926,11 +979,8 @@ window.fetch = function(url, opts) {
   let notesCache = [];
 
   async function loadNotes() {
-    try {
-      notesCache = await dbGetAll('notes');
-    } catch (e) {
-      notesCache = [];
-    }
+    try { notesCache = await dbGetAll('notes'); }
+    catch (e) { notesCache = []; }
   }
 
   function renderNotes() {
@@ -944,7 +994,9 @@ window.fetch = function(url, opts) {
 
       if (filtered.length === 0) {
         const empty = el('div', 'empty-state');
-        empty.innerHTML = ICONS.empty + '<p>' + (query ? 'No notes match your search.' : 'No voice notes yet. Say "Open notepad" inside the app to start dictating.') + '</p>';
+        empty.innerHTML = ICONS.empty + '<p>' +
+          (query ? 'No notes match your search.' : 'No voice notes yet. Say "Open notepad" inside the app to start dictating.') +
+          '</p>';
         notesList.appendChild(empty);
         return;
       }
@@ -973,9 +1025,7 @@ window.fetch = function(url, opts) {
         const delBtn = el('button', 'icon-btn danger');
         delBtn.setAttribute('aria-label', 'Delete note');
         delBtn.innerHTML = ICONS.trash;
-        delBtn.addEventListener('click', function () {
-          deleteNote(note.id);
-        });
+        delBtn.addEventListener('click', function () { deleteNote(note.id); });
         actions.appendChild(delBtn);
 
         footer.appendChild(actions);
@@ -1022,11 +1072,8 @@ window.fetch = function(url, opts) {
   let currentHistoryFilter = 'all';
 
   async function loadHistory() {
-    try {
-      historyCache = await dbGetAll('history');
-    } catch (e) {
-      historyCache = [];
-    }
+    try { historyCache = await dbGetAll('history'); }
+    catch (e) { historyCache = []; }
   }
 
   function renderHistory() {
@@ -1039,9 +1086,11 @@ window.fetch = function(url, opts) {
 
       if (filtered.length === 0) {
         const empty = el('div', 'empty-state');
-        empty.innerHTML = ICONS.empty + '<p>' + (currentHistoryFilter === 'all'
-          ? 'No saved sessions yet. Chats, calls and screen guides appear here.'
-          : 'No sessions match this filter yet.') + '</p>';
+        empty.innerHTML = ICONS.empty + '<p>' +
+          (currentHistoryFilter === 'all'
+            ? 'No saved sessions yet. Chats, calls and screen guides appear here.'
+            : 'No sessions match this filter yet.') +
+          '</p>';
         historyList.appendChild(empty);
         return;
       }
@@ -1068,9 +1117,7 @@ window.fetch = function(url, opts) {
         const delBtn = el('button', 'icon-btn danger');
         delBtn.setAttribute('aria-label', 'Delete session');
         delBtn.innerHTML = ICONS.trash;
-        delBtn.addEventListener('click', function () {
-          deleteHistoryItem(item.id);
-        });
+        delBtn.addEventListener('click', function () { deleteHistoryItem(item.id); });
         actions.appendChild(delBtn);
         card.appendChild(actions);
 
@@ -1110,14 +1157,24 @@ window.fetch = function(url, opts) {
   /* ========================================================================
      BOOT
      ======================================================================== */
-  function boot() {
+  async function boot() {
+    await loadModels();
     refreshPermissions();
     updateActiveGoalCard();
     loadNotes();
     loadHistory();
-    if (activeViewId === 'view-notes') renderNotes();
-    if (activeViewId === 'view-history') renderHistory();
     autoResizeChatInput();
+
+    if (activeViewId === 'view-chat') {
+      populateModelSelector('chat');
+      modelSwitcher.classList.add('visible');
+    } else if (activeViewId === 'view-call') {
+      populateModelSelector('live');
+      modelSwitcher.classList.add('visible');
+    } else {
+      modelSwitcher.classList.remove('visible');
+    }
+
     if ('speechSynthesis' in window) {
       try { window.speechSynthesis.getVoices(); } catch (e) {}
     }
