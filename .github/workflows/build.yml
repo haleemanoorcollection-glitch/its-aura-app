@@ -29,11 +29,29 @@ jobs:
           npm run prepare-web
           npx cap add android
 
-      - name: Inject Native Android Floating Bubble & Screen Capture
+      - name: Inject Native Android Floating Bubble & Manifest
         run: |
           mkdir -p android/app/src/main/java/com/itsaura/copilot
           cp -r native-android/java/* android/app/src/main/java/com/itsaura/copilot/
-          cp native-android/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          perms = """
+          <uses-permission android:name="android.permission.RECORD_AUDIO" />
+          <uses-permission android:name="android.permission.CAMERA" />
+          <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+          <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+          <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+          <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+          <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+          """
+          svc = """
+          <service android:name=".AuraOverlayService" android:enabled="true" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
+          """
+          s = s.replace("<application", perms + "\n    <application", 1)
+          s = s.replace("</application>", svc + "\n    </application>", 1)
+          open(p, "w").write(s)
+          '
           npx cap sync android
 
       - name: Build Debug APK
