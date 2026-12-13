@@ -44,7 +44,7 @@ export default {
           return jsonResponse({
             success: true,
             downloadUrl:
-              'https://github.com/YOUR_USERNAME/its-aura-app/releases/latest/download/its-aura.apk',
+              'https://github.com',
           });
         }
         return jsonResponse({ success: false, error: 'Invalid access code' }, 401);
@@ -57,8 +57,10 @@ export default {
         }
         const model = body.model || 'gemini-2.5-flash';
         const contents = body.messages.map((m) => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: typeof m.content === 'string' ? m.content : JSON.stringify(m.content) }],
+          role: m.role === 'assistant' || m.role === 'model' ? 'model' : 'user',
+          parts: Array.isArray(m.parts)
+            ? m.parts
+            : [{ text: typeof m.content === 'string' ? m.content : JSON.stringify(m.content) }],
         }));
         const geminiRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
